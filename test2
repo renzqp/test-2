@@ -174,10 +174,6 @@ end)
 
 detectMap()
 
--- =========================
--- AUTOFARM TOGGLE
--- =========================
-
 AutofarmTab:Toggle({
 	Title = "Enable Auto Farm",
 	Default = false,
@@ -189,7 +185,7 @@ AutofarmTab:Toggle({
 		task.spawn(function()
 
 			while autofarmEnabled do
-				task.wait(cooldown)
+				task.wait(0.5)
 
 				local character = player.Character
 				if not character then continue end
@@ -197,32 +193,29 @@ AutofarmTab:Toggle({
 				local root = character:FindFirstChild("HumanoidRootPart")
 				if not root then continue end
 
-				if not currentMap then
-					detectMap()
-					continue
-				end
+				-- Get coin container used by MM2
+				local coinFolder = workspace:FindFirstChild("CoinContainer")
 
-				if bagValue and bagValue.Value >= BAG_LIMIT then
-					character:BreakJoints()
+				if not coinFolder then
 					continue
 				end
 
 				local closestCoin
-				local closestDistance = math.huge
+				local closestDist = math.huge
 
-				for _,coin in pairs(currentMap:GetDescendants()) do
-					if coin:IsA("BasePart") and coin.Name == "Coin" then
+				for _,coin in pairs(coinFolder:GetDescendants()) do
+					if coin:IsA("BasePart") and coin.Name == "Coin_Server" then
 
 						local dist = (coin.Position - root.Position).Magnitude
 
-						if dist < closestDistance then
-							closestDistance = dist
+						if dist < closestDist then
+							closestDist = dist
 							closestCoin = coin
 						end
-
 					end
 				end
 
+				-- Teleport to coin
 				if closestCoin then
 					root.CFrame = closestCoin.CFrame + Vector3.new(0,3,0)
 				end
