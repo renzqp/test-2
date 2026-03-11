@@ -1,0 +1,235 @@
+-- =========================
+-- PERFORMANCE HUB - WindUI Script
+-- =========================
+
+-- Load WindUI
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
+
+-- Create Window
+local Window = WindUI:CreateWindow({
+    Title = "Performance Hub",
+    Author = "Your Script",
+    Theme = "Dark"
+})
+
+-- Tabs
+local CustomTab = Window:Tab({Title = "Customization"})
+local AutofarmTab = Window:Tab({Title = "Autofarm"})
+
+-- Services
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+-- =========================
+-- FULLSCREEN BlackScreen
+-- =========================
+
+local blackGui = Instance.new("ScreenGui")
+blackGui.Name = "BlackScreenGui"
+blackGui.ResetOnSpawn = false
+blackGui.IgnoreGuiInset = true
+blackGui.Parent = player:WaitForChild("PlayerGui")
+
+local blackScreen = Instance.new("Frame")
+blackScreen.Size = UDim2.new(1,0,1,0)
+blackScreen.BackgroundColor3 = Color3.fromRGB(0,0,0)
+blackScreen.BorderSizePixel = 0
+blackScreen.Visible = false
+blackScreen.ZIndex = 999
+blackScreen.Parent = blackGui
+
+CustomTab:Toggle({
+    Title = "BlackScreen",
+    Default = false,
+    Callback = function(state)
+        blackScreen.Visible = state
+    end
+})
+
+-- =========================
+-- NO MAP
+-- =========================
+
+local allowedNames = {["Coin"] = true}
+
+local function hideObject(obj)
+	if obj:IsA("BasePart") and not allowedNames[obj.Name] then
+		obj.LocalTransparencyModifier = 1
+		obj.CanCollide = false
+	end
+end
+
+CustomTab:Toggle({
+    Title = "No Map",
+    Default = false,
+    Callback = function(state)
+
+        if state then
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                hideObject(obj)
+            end
+
+            workspace.Terrain:Clear()
+
+            workspace.DescendantAdded:Connect(function(obj)
+                hideObject(obj)
+            end)
+        end
+
+    end
+})
+
+-- =========================
+-- NO TEXTURE
+-- =========================
+
+CustomTab:Toggle({
+    Title = "No Texture",
+    Default = false,
+    Callback = function(state)
+
+        if state then
+            for _,v in pairs(game:GetDescendants()) do
+
+                if v:IsA("Decal") or v:IsA("Texture") then
+                    v:Destroy()
+
+                elseif v:IsA("MeshPart") then
+                    v.TextureID = ""
+
+                elseif v:IsA("SpecialMesh") then
+                    v.TextureId = ""
+
+                elseif v:IsA("BasePart") then
+                    v.Material = Enum.Material.SmoothPlastic
+                end
+
+            end
+        end
+    end
+})
+
+-- =========================
+-- INSTANT REJOIN
+-- =========================
+
+CustomTab:Toggle({
+    Title = "Instant Rejoin",
+    Default = false,
+    Callback = function(state)
+
+        if state then
+            task.defer(function()
+                TeleportService:Teleport(game.PlaceId, player)
+            end)
+        end
+
+    end
+})
+
+-- =========================
+-- AUTOFARM CONFIG
+-- =========================
+
+local autofarmEnabled = false
+local cooldown = 0.5
+local BAG_LIMIT = 40
+
+local bagValue
+task.spawn(function()
+	local stats = player:WaitForChild("leaderstats",10)
+	if stats then
+		bagValue = stats:FindFirstChild("Coins")
+	end
+end)
+
+-- =========================
+-- ROUND + MAP DETECTION
+-- =========================
+
+local currentMap
+
+local function detectMap()
+
+	currentMap = nil
+
+	for _,obj in pairs(workspace:GetChildren()) do
+		if obj:IsA("Model") then
+			if obj:FindFirstChild("Coin", true) then
+				currentMap = obj
+				break
+			end
+		end
+	end
+
+end
+
+workspace.ChildAdded:Connect(function()
+	task.wait(1)
+	detectMap()
+end)
+
+detectMap()
+
+-- =========================
+-- AUTOFARM TOGGLE
+-- =========================
+
+AutofarmTab:Toggle({
+	Title = "Enable Auto Farm",
+	Default = false,
+	Callback = function(state)
+
+		autofarmEnabled = state
+		if not state then return end
+
+		task.spawn(function()
+
+			while autofarmEnabled do
+				task.wait(cooldown)
+
+				local character = player.Character
+				if not character then continue end
+
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if not root then continue end
+
+				if not currentMap then
+					detectMap()
+					continue
+				end
+
+				if bagValue and bagValue.Value >= BAG_LIMIT then
+					character:BreakJoints()
+					continue
+				end
+
+				local closestCoin
+				local closestDistance = math.huge
+
+				for _,coin in pairs(currentMap:GetDescendants()) do
+					if coin:IsA("BasePart") and coin.Name == "Coin" then
+
+						local dist = (coin.Position - root.Position).Magnitude
+
+						if dist < closestDistance then
+							closestDistance = dist
+							closestCoin = coin
+						end
+
+					end
+				end
+
+				if closestCoin then
+					root.CFrame = closestCoin.CFrame + Vector3.new(0,3,0)
+				end
+
+			end
+
+		end)
+
+	end
+})
